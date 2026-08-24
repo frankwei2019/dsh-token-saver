@@ -34,11 +34,14 @@ jobs:
         with:
           node-version: '20'
 
+      # `microsoft/powershell@v1` adds PowerShell 7 to PATH for the rest of
+      # the job. The setup step itself has no commands and never fails;
+      # subsequent steps invoke `pwsh` explicitly so the runner's default
+      # shell (bash or PowerShell 5) does not need to know about pwsh.
       - name: Set up PowerShell 7
         uses: microsoft/powershell@v1
         with:
           pwsh-version: '7.4'
 
       - name: Run patch-sanity
-        shell: pwsh
-        run: ./tests/patch-sanity.ps1 -Quiet
+        run: pwsh -NoProfile -File ./tests/patch-sanity.ps1 -Quiet
