@@ -1,0 +1,8 @@
+- id: dsh-token-saver
+  name: dsh-token-saver
+  config:
+    disabled: false
+    thresholdChars: 2000
+    headChars: 1100
+    tailChars: 600
+    descriptionCharBudget: 220

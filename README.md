@@ -6,6 +6,13 @@
 > prompt. Total cost you can read live.
 
 [![GitHub](https://img.shields.io/badge/GitHub-frankwei2019%2Fdsh--token--saver-blue)](https://github.com/frankwei2019/dsh-token-saver)
+[![yaml-syntax](https://github.com/frankwei2019/dsh-token-saver/actions/workflows/yaml-syntax.yml/badge.svg)](https://github.com/frankwei2019/dsh-token-saver/actions/workflows/yaml-syntax.yml)
+
+The `yaml-syntax` badge is rendered from this repo's
+[`.github/workflows/yaml-syntax.yml`](.github/workflows/yaml-syntax.yml),
+which runs `tests/patch-sanity.ps1` on every push and PR across Linux,
+macOS, and Windows. The test ensures the installer never emits mixed
+flow + block syntax that crashes DSH at boot.
 
 ## Why this exists
 

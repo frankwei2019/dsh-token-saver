@@ -1,0 +1,45 @@
+name: yaml-syntax
+
+# Run the install/uninstall patch sanity test on every push and pull request
+# targeting main. The test confirms that the installer always writes pure
+# block YAML, never mixed flow + block (which crashes DSH at boot).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: ${{ matrix.os }} · ${{ matrix.shell }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        shell: [pwsh]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up PowerShell ${{ matrix.shell }}
+        if: matrix.shell == 'pwsh'
+        uses: microsoft/powershell@v1
+        with:
+          pwsh-version: '7.4'
+
+      - name: Run patch-sanity on ${{ matrix.os }} via ${{ matrix.shell }}
+        shell: ${{ matrix.shell }}
+        run: |
+          if ("${{ matrix.shell }}" -eq "pwsh") {
+            pwsh -NoProfile -File ./tests/patch-sanity.ps1 -Quiet
+          } else {
+            ./tests/patch-sanity.ps1 -Quiet
+          }
