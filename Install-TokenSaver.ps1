@@ -77,7 +77,19 @@ if (-not (Test-Path -LiteralPath $profilePatch)) {
   Set-Content -LiteralPath $profilePatch -Value "[]`n" -Encoding UTF8
 }
 $existingPatch = Get-Content -LiteralPath $profilePatch -Raw
-$snippet = (Get-Content -LiteralPath $cordisPatch -Raw).TrimEnd()
+
+# The entry body lives here as plain YAML; no need to parse the bundled
+# `cordis-patch.yml` (which is documentation and not a clean template).
+$snippet = @"
+- id: dsh-token-saver
+  name: dsh-token-saver
+  config:
+    disabled: false
+    thresholdChars: 2000
+    headChars: 1100
+    tailChars: 600
+    descriptionCharBudget: 220
+"@
 
 # If there's already an entry with id: dsh-token-saver, rewrite just that top-level
 # item block. Otherwise insert the new entry before the closing `]`.
@@ -89,11 +101,14 @@ if ($existingPatch -match '(?m)^- id: dsh-token-saver\b') {
     ($snippet + "`n`n"),
     1
   )
-} elseif ($existingPatch -match '(?ms)^\[\s*\n(.*?)\n\]\s*$') {
-  Write-Host "  i  appending new entry to $profilePatch"
-  $existingPatch = $existingPatch -replace '(?ms)\]\s*$', ("`n" + $snippet + "`n]")
 } else {
-  throw "Install-TokenSaver: $profilePatch is not a recognisable patch list (need top-level YAML array)."
+  if ($existingPatch -match '(?ms)^\[\s*\]\s*$') {
+    $existingPatch = '[' + "`n" + $snippet + "`n]"
+    Write-Host "  i  converting empty patch file to a list with one entry"
+  } else {
+    $existingPatch = $existingPatch -replace '(?ms)\]\s*$', ("`n" + $snippet + "`n]")
+    Write-Host "  i  appending new entry to $profilePatch"
+  }
 }
 Set-Content -LiteralPath $profilePatch -Value $existingPatch -Encoding UTF8
 
