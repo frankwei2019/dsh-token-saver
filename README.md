@@ -1,0 +1,134 @@
+# dsh-token-saver
+
+> A Cordis plugin + companion skill for DeepSeek Harness that pinches the
+> bill: head/tail every oversized tool result *before* it lands in the
+> durable session log, and trims bloated tool descriptions in the system
+> prompt. Total cost you can read live.
+
+[![GitHub](https://img.shields.io/badge/GitHub-frankwei2019%2Fdsh--token--saver-blue)](https://github.com/frankwei2019/dsh-token-saver)
+
+## Why this exists
+
+DeepSeek's model prices `cacheRead` at a fraction of fresh input, but each
+session still pays for the entire prefix on every step. Long tool outputs
+(`pwsh`, `read`, `grep` on huge files, …) inflate the prefix and inflate the
+per-step cache hit. Two levers help:
+
+1. **Don't store the long output in the first place.** Listen on the
+   `tools/post-execute` waterfall and replace the middle of any text block
+   larger than `thresholdChars` while it is still in flight. The compacted
+   version is what later steps feed the cache from.
+2. **Don't ship the long descriptions in the prompt.** Listen on
+   `system-prompt/assemble` and trim each tool's `description` to
+   `descriptionCharBudget`. Parameter schemas are untouched.
+
+## What it does
+
+- Real-time head/tail trimming of `tool/result` text blocks (default: >2 KB
+  → keep 1.1 KB head + 0.6 KB tail).
+- Live shortening of tool descriptions in the system prompt (default: >220
+  chars → "[...]" suffix).
+- A model-callable tool `token_saver_stats` for live counters.
+- A companion SKILL.md that the model can pull in for self-audit habits.
+
+## Install (DSH user)
+
+```pwsh
+git clone https://github.com/frankwei2019/dsh-token-saver.git
+cd dsh-token-saver
+pwsh -File .\Install-TokenSaver.ps1
+```
+
+Restart `dsh web` once. The plugin mounts automatically from your profile's
+`cordis.patch.yml`.
+
+## Install (DSH user, no git)
+
+```pwsh
+# after downloading the .zip from Releases
+cd dsh-token-saver
+pwsh -File .\Install-TokenSaver.ps1
+```
+
+## Verify
+
+Open a fresh session and ask the model:
+
+> Show me what dsh-token-saver has saved so far.
+
+The model calls `token_saver_stats` and returns a JSON object with
+`droppedChars`, `droppedResults`, and `shortenedDescriptions` per session.
+
+## Configure
+
+Edit `cordis-patch.yml`:
+
+| Field | Default | What it does |
+| --- | --- | --- |
+| `disabled` | `false` | Flip `true` to skip every behavior without uninstalling |
+| `thresholdChars` | `2000` | Tools shorter than this pass through untouched |
+| `headChars` | `1100` | Bytes kept from the start of the result |
+| `tailChars` | `600` | Bytes kept from the end of the result |
+| `descriptionCharBudget` | `220` | Tool descriptions longer than this are truncated |
+
+DSH hot-reloads the patch on save; no restart needed.
+
+## Uninstall
+
+```pwsh
+git clone https://github.com/frankwei2019/dsh-token-saver.git
+cd dsh-token-saver
+pwsh -File .\Uninstall-TokenSaver.ps1
+```
+
+## Files
+
+```
+dsh-token-saver/
+├── README.md                       # this file
+├── LICENSE                          # MIT
+├── .gitignore
+├── SKILL.md                         # user-level DSH skill
+├── cordis-patch.yml                 # one loader entry
+├── plugin/
+│   ├── package.json                 # name: dsh-token-saver
+│   └── index.js                     # apply(ctx, config)
+├── Install-TokenSaver.ps1           # one-shot installer
+└── Uninstall-TokenSaver.ps1         # one-shot uninstaller
+```
+
+## How it works
+
+DSH loads Cordis plugins via `cordis.patch.yml` entries with stable `id`s.
+The installer copies:
+
+- `SKILL.md` → `$DSH_HOME/skills/token-saver/SKILL.md`
+- `plugin/` → `$DSH_HOME/profiles/<profile>/node_modules/dsh-token-saver/`
+- the entry block → `$DSH_HOME/profiles/<profile>/cordis.patch.yml`
+
+On startup, DSH resolves the entry's `name:` to the npm package and mounts
+the `apply(ctx, config)` plugin in the profile's plugin tree. Two event
+listeners (waterfall-mode) wire up:
+
+- `tools/post-execute` — replaces oversized `text` blocks before the durable
+  log records them.
+- `system-prompt/assemble` — trims long tool descriptions before the
+  request leaves for the provider.
+
+A third builtin, `harness.defineTool`, exposes the counters as the
+`token_saver_stats` Tool.
+
+## Compatibility
+
+| DSH | Yes? |
+| --- | --- |
+| `dsh-base` + `dsh-web-app` (default web profile) | ✅ |
+| `dsh-base` only (headless) | ✅ |
+| any custom profile built on `dsh-base` | ✅ |
+
+No required runtime dependencies beyond Node's built-in `node:zlib` (used by
+DSH itself) — the plugin source is plain CommonJS.
+
+## License
+
+MIT.

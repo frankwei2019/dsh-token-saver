@@ -1,0 +1,24 @@
+# dsh-token-saver — loader patch fragment.
+#
+# Append this entry to your profile's `cordis.patch.yml`
+# (`$DSH_HOME/profiles/<name>/cordis.patch.yml`) to mount the plugin
+# at every DSH start. Each user preset can keep or remove this entry.
+#
+# Default config: a low-token session policy.
+#   - thresholdChars: 2000 — anything bigger than 2 KB is trimmed.
+#   - headChars:      1100 — keep the first 1.1 KB.
+#   - tailChars:       600 — keep the last 0.6 KB.
+#   - descriptionCharBudget: 220 — tools with longer descriptions have
+#     their `description` field truncated to 220 chars before assembly.
+#     Parameter schemas are never modified, only narrative text.
+#
+# Edit any of these by editing this file; DSH live-reloads the patch on save.
+
+- id: dsh-token-saver
+  name: dsh-token-saver
+  config:
+    disabled: false
+    thresholdChars: 2000
+    headChars: 1100
+    tailChars: 600
+    descriptionCharBudget: 220
