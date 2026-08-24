@@ -72,14 +72,20 @@ if (-not (Test-Path -LiteralPath $profilePkgJson)) {
   ($profileManifest | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $profilePkgJson -Encoding UTF8
 }
 
-# Step 3: patch fragment
+# Step 3: patch fragment.
+#
+# IMPORTANT: DSH loads cordis.patch.yml with `yaml.JSON_SCHEMA.extend(jsExprType)`.
+# That parser rejects mixed YAML syntax (`[\n- id:`). The default shipped patch
+# file is the literal empty list `[]`; many users also write it as a top-level
+# block list. We must normalize both to pure block form so the file always
+# parses, no matter what shape the user already had.
 if (-not (Test-Path -LiteralPath $profilePatch)) {
-  Set-Content -LiteralPath $profilePatch -Value "[]`n" -Encoding UTF8
+  Set-Content -LiteralPath $profilePatch -Value '' -Encoding UTF8
 }
 $existingPatch = Get-Content -LiteralPath $profilePatch -Raw
 
-# The entry body lives here as plain YAML; no need to parse the bundled
-# `cordis-patch.yml` (which is documentation and not a clean template).
+# The entry body. We hard-code it here as plain YAML block content (no flow
+# brackets, no comments) so the installed file is always pure block.
 $snippet = @"
 - id: dsh-token-saver
   name: dsh-token-saver
@@ -91,24 +97,40 @@ $snippet = @"
     descriptionCharBudget: 220
 "@
 
-# If there's already an entry with id: dsh-token-saver, rewrite just that top-level
-# item block. Otherwise insert the new entry before the closing `]`.
+# Strip any surrounding `[]` (empty or wrapper) so we can treat the rest as
+# block. We only operate on whole-file `[]` (with optional whitespace) here;
+# mid-file `[...]` is not valid YAML and we refuse to edit it.
+$trimmed = $existingPatch.Trim()
+if ($trimmed -match '(?ms)^\[\s*\]\s*$') {
+  Write-Host "  i  replacing empty flow list with block content"
+  $existingPatch = ''
+} elseif ($trimmed -match '(?ms)^\[\s*\n(.+?)\n\]\s*$') {
+  Write-Host "  i  unwrapping flow-style patch into block form"
+  $existingPatch = $Matches[1] + "`n"
+}
+
+# Now $existingPatch is a (possibly empty) block list, no `[]`.
+# If the dsh-token-saver entry is already there, rewrite just that block.
 if ($existingPatch -match '(?m)^- id: dsh-token-saver\b') {
   Write-Host "  i  replacing existing dsh-token-saver entry in $profilePatch"
   $existingPatch = [regex]::Replace(
     $existingPatch,
-    '(?ms)^\- id: dsh-token-saver\b.*?(?=^\-[ \t]*id:|\n*\])\s*',
-    ($snippet + "`n`n"),
+    '(?ms)^\- id: dsh-token-saver\b.*?(?=^-\s+id:|\Z)',
+    $snippet + "`n",
     1
   )
 } else {
-  if ($existingPatch -match '(?ms)^\[\s*\]\s*$') {
-    $existingPatch = '[' + "`n" + $snippet + "`n]"
-    Write-Host "  i  converting empty patch file to a list with one entry"
+  if ($existingPatch.Trim() -eq '') {
+    Write-Host "  i  writing block-list patch with one entry"
   } else {
-    $existingPatch = $existingPatch -replace '(?ms)\]\s*$', ("`n" + $snippet + "`n]")
-    Write-Host "  i  appending new entry to $profilePatch"
+    Write-Host "  i  appending new entry to existing block-list patch"
   }
+  # Make sure there is exactly one blank-line separator between the prior
+  # content and the new entry.
+  if ($existingPatch -ne '' -and -not $existingPatch.EndsWith("`n`n")) {
+    if ($existingPatch.EndsWith("`n")) { $existingPatch += "`n" } else { $existingPatch += "`n`n" }
+  }
+  $existingPatch += $snippet + "`n"
 }
 Set-Content -LiteralPath $profilePatch -Value $existingPatch -Encoding UTF8
 

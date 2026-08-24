@@ -34,12 +34,22 @@ if (Test-Path -LiteralPath $pluginDir) {
   Write-Host "  i  removed $pluginDir"
 }
 
-# 3. remove the entry from the patch file
+# 3. remove the entry from the patch file.
+#
+# The installed file is pure block syntax, but we may also encounter older
+# releases that wrote mixed flow + block (`[\n- id:`); refuse to leave that
+# pattern behind. Strip any leading `[]` wrapper first.
 if (Test-Path -LiteralPath $profilePatch) {
   $text = Get-Content -LiteralPath $profilePatch -Raw
-  if ($text -match '(?ms)^\- id: dsh-token-saver\b.*?(?=^\-[ \t]*id:|\n*\])\s*') {
-    $new = [regex]::Replace($text, '(?ms)^\- id: dsh-token-saver\b.*?(?=^\-[ \t]*id:|\n*\])\s*', '', 1)
-    $new = $new -replace '\[\s*\n+\s*\]', '[]'
+  # Unwrap a whole-file flow wrapper so the rest is purely block content.
+  if ($text.Trim() -match '(?ms)^\[\s*\n(.+?)\n\]\s*$') {
+    $text = $Matches[1] + "`n"
+  }
+  if ($text -match '(?ms)^\- id: dsh-token-saver\b.*?(?=^-\s+id:|\Z)') {
+    $new = [regex]::Replace($text, '(?ms)^\- id: dsh-token-saver\b.*?(?=^-\s+id:|\Z)', '', 1)
+    # Collapse any leftover blank lines we created by the removal.
+    $new = [regex]::Replace($new, '\n{3,}', "`n`n")
+    $new = $new.TrimEnd() + "`n"
     Set-Content -LiteralPath $profilePatch -Value $new -Encoding UTF8
     Write-Host "  i  removed the dsh-token-saver entry from $profilePatch"
   }

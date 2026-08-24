@@ -120,11 +120,54 @@ A third builtin, `harness.defineTool`, exposes the counters as the
 
 ## Compatibility
 
+### YAML syntax (DSH `<=2026-08-24`)
+
+`cordis.patch.yml` is loaded by `@deepseek-ai/cordis-plugin-loader` using
+`js-yaml@4`'s `JSON_SCHEMA` extended with the `!!js` tag. That parser
+**rejects** mixed YAML syntax where a flow collection `[…]` opens on one
+line and a block list `- …` opens on the next:
+
+```yaml
+[
+- id: dsh-token-saver
+  name: dsh-token-saver
+```
+
+```text
+missed comma between flow collection entries
+```
+
+`dsh web` then aborts at boot.
+
+The installer is aware of this:
+
+- Detects the legacy `[]` or `[\n…\n]` flow wrapper around the list and
+  unwraps it before writing.
+- Writes the new entry in **pure block** form (`- id: …` at the top
+  level, no surrounding `[` / `]`).
+- Repairs an already-mixed-syntax file on the next run instead of
+  silently breaking DSH boot again.
+
+### Loader path resolution
+
+The plugin entry's `name: dsh-token-saver` resolves through the profile's
+own `node_modules/` first, then any parent `node_modules/` up the tree.
+Node finds `~/.dsh/profiles/web/node_modules/dsh-token-saver/` automatically
+without needing the dependency to be recorded in `package.json`.
+
+### Plugin DSH
+
 | DSH | Yes? |
 | --- | --- |
 | `dsh-base` + `dsh-web-app` (default web profile) | ✅ |
 | `dsh-base` only (headless) | ✅ |
 | any custom profile built on `dsh-base` | ✅ |
+
+> The bug where the installer emitted `[\n- id: …` (mixed flow + block)
+> and crashed DSH at boot is fixed. The installer now always writes
+> pure block syntax. If your `cordis.patch.yml` was left in the broken
+> state by an older release, run the installer again and it will repair
+> the file.
 
 No required runtime dependencies beyond Node's built-in `node:zlib` (used by
 DSH itself) — the plugin source is plain CommonJS.
