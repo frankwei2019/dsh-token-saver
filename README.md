@@ -10,9 +10,11 @@
 
 The `yaml-syntax` badge is rendered from this repo's
 [`.github/workflows/yaml-syntax.yml`](.github/workflows/yaml-syntax.yml),
-which runs `tests/patch-sanity.ps1` on every push and PR across Linux,
-macOS, and Windows. The test ensures the installer never emits mixed
-flow + block syntax that crashes DSH at boot.
+which runs `tests/patch-sanity.ps1` on every push and PR. The test
+ensures the installer never emits mixed flow + block syntax that crashes
+DSH at boot.
+
+> **[中文文档](README.zh-CN.md)** — translated by hand, kept in lockstep with the English source.
 
 ## Why this exists
 
@@ -92,16 +94,24 @@ pwsh -File .\Uninstall-TokenSaver.ps1
 
 ```
 dsh-token-saver/
-├── README.md                       # this file
+├── README.md                       # English source of truth
+├── README.zh-CN.md                 # 中文文档
 ├── LICENSE                          # MIT
 ├── .gitignore
 ├── SKILL.md                         # user-level DSH skill
-├── cordis-patch.yml                 # one loader entry
+├── cordis-patch.yml                 # one loader entry (documentation)
 ├── plugin/
 │   ├── package.json                 # name: dsh-token-saver
 │   └── index.js                     # apply(ctx, config)
 ├── Install-TokenSaver.ps1           # one-shot installer
-└── Uninstall-TokenSaver.ps1         # one-shot uninstaller
+├── Uninstall-TokenSaver.ps1         # one-shot uninstaller
+├── tests/
+│   ├── patch-sanity.ps1             # YAML patch sanity test
+│   └── fixtures/
+│       └── dsh-token-saver-entry.yml
+└── .github/
+    └── workflows/
+        └── yaml-syntax.yml           # runs the test on every push/PR
 ```
 
 ## How it works
