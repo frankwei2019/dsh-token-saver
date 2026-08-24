@@ -10,16 +10,21 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
-    name: ${{ matrix.os }} · ${{ matrix.shell }}
+    name: patch-sanity (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        shell: [pwsh]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
@@ -29,17 +34,11 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Set up PowerShell ${{ matrix.shell }}
-        if: matrix.shell == 'pwsh'
+      - name: Set up PowerShell 7
         uses: microsoft/powershell@v1
         with:
           pwsh-version: '7.4'
 
-      - name: Run patch-sanity on ${{ matrix.os }} via ${{ matrix.shell }}
-        shell: ${{ matrix.shell }}
-        run: |
-          if ("${{ matrix.shell }}" -eq "pwsh") {
-            pwsh -NoProfile -File ./tests/patch-sanity.ps1 -Quiet
-          } else {
-            ./tests/patch-sanity.ps1 -Quiet
-          }
+      - name: Run patch-sanity
+        shell: pwsh
+        run: ./tests/patch-sanity.ps1 -Quiet
