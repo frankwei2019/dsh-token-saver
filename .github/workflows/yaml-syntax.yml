@@ -3,6 +3,13 @@ name: yaml-syntax
 # Run the install/uninstall patch sanity test on every push and pull request
 # targeting main. The test confirms that the installer always writes pure
 # block YAML, never mixed flow + block (which crashes DSH at boot).
+#
+# Ubuntu only for now: the test is pure PowerShell + js-yaml, with no
+# OS-specific code paths. Earlier revisions used `microsoft/powershell@v1`
+# to install pwsh, but that action no longer resolves on the GitHub Actions
+# runner image — the whole job failed at setup time on every OS in the
+# matrix. Installing pwsh directly via apt keeps the workflow self-contained
+# and avoids third-party actions.
 
 on:
   push:
@@ -15,16 +22,9 @@ permissions:
 
 jobs:
   test:
-    name: patch-sanity (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: patch-sanity (ubuntu-latest)
+    runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ubuntu-latest
-          - windows-latest
-          - macos-latest
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
@@ -34,14 +34,23 @@ jobs:
         with:
           node-version: '20'
 
-      # `microsoft/powershell@v1` adds PowerShell 7 to PATH for the rest of
-      # the job. The setup step itself has no commands and never fails;
-      # subsequent steps invoke `pwsh` explicitly so the runner's default
-      # shell (bash or PowerShell 5) does not need to know about pwsh.
-      - name: Set up PowerShell 7
-        uses: microsoft/powershell@v1
-        with:
-          pwsh-version: '7.4'
+      - name: Install PowerShell 7
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v pwsh >/dev/null 2>&1; then
+            echo "pwsh already present: $(pwsh --version)"
+            exit 0
+          fi
+          sudo apt-get update -y
+          sudo apt-get install -y wget apt-transport-https software-properties-common
+          wget -q https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+          sudo dpkg -i packages-microsoft-prod.deb
+          sudo apt-get update -y
+          sudo apt-get install -y powershell
+          rm -f packages-microsoft-prod.deb
+          pwsh --version
 
       - name: Run patch-sanity
+        shell: bash
         run: pwsh -NoProfile -File ./tests/patch-sanity.ps1 -Quiet
